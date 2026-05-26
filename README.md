@@ -1,0 +1,2 @@
+# DeepAI Code Snippet
+A [project](https://livecodes.io/?x=https://github.com/mineg9021-lang/live-analysis-tool/tree/gh-pages/src) created by [mineg9021-lang](https://github.com/mineg9021-lang) on [LiveCodes](https://livecodes.io).
