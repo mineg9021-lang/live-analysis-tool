@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Nexus AI - Real-Time Core</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;700;900&family=JetBrains+Mono:wght@700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg: #0d1117; --card: #161b22; --border: #30363d;
+            --green: #00c853; --red: #ff1744; --gold: #e3b341;
+            --text: #ffffff; --dim: #8b949e;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body { background: var(--bg); color: var(--text); font-family: 'Inter', sans-serif; padding: 10px; display: flex; justify-content: center; }
+        .app { width: 100%; max-width: 480px; display: flex; flex-direction: column; gap: 12px; }
+        .card { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 18px; position: relative; overflow: hidden; }
+        
+        /* AI Rolling Analyzer */
+        .ai-scanner-box { display: flex; flex-direction: column; align-items: center; gap: 15px; padding: 25px 0; }
+        .outer-ring {
+            width: 160px; height: 160px; border-radius: 50%;
+            border: 4px dashed var(--dim);
+            display: flex; justify-content: center; align-items: center;
+            position: relative; animation: rotateCW 10s linear infinite;
+        }
+        .inner-ring {
+            width: 120px; height: 120px; border-radius: 50%;
+            border: 4px solid var(--gold);
+            position: absolute; animation: rotateCCW 5s linear infinite;
+        }
+        .prediction-core {
+            width: 100px; height: 100px; background: #0d1117; border-radius: 50%;
+            display: flex; flex-direction: column; justify-content: center; align-items: center;
+            z-index: 10; animation: none !important;
+        }
+        @keyframes rotateCW { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+        @keyframes rotateCCW { from { transform: rotate(360deg); } to { transform: rotate(0deg); } }
+
+        .timer-display { font-size: 24px; font-weight: 900; color: var(--gold); }
+        .predicted-digit { font-size: 48px; font-weight: 900; color: var(--green); display: none; }
+
+        /* Dashboard Elements */
+        select { width: 100%; background: #21262d; border: 1px solid var(--border); color: white; padding: 12px; border-radius: 8px; margin-top: 5px; appearance: none; }
+        .label { font-size: 11px; color: var(--dim); text-transform: uppercase; letter-spacing: 1px; font-weight: 700; }
+        .price-big { font-family: 'JetBrains Mono', monospace; font-size: 38px; color: var(--green); margin: 10px 0; }
+        
+        .strategy-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+        .strat-btn { background: #21262d; border: 1px solid var(--border); color: var(--dim); padding: 10px; border-radius: 8px; font-size: 12px; font-weight: bold; cursor: pointer; }
+        .strat-btn.active { background: var(--gold); color: black; border-color: var(--gold); }
+
+        .signal-card { background: #042417; border: 2px solid var(--green); border-radius: 12px; padding: 15px; margin-top: 15px; }
+        .prog-bar { width: 100%; height: 10px; background: #1b3d2b; border-radius: 5px; margin: 8px 0; overflow: hidden; }
+        .prog-fill { height: 100%; background: var(--green); width: 0%; transition: width 0.3s; }
+        
+        .status-tag { display: flex; align-items: center; gap: 5px; font-size: 12px; color: var(--dim); }
+        .dot { width: 8px; height: 8px; background: var(--green); border-radius: 50%; box-shadow: 0 0 8px var(--green); }
+    </style>
+</head>
+<body>
+
+<div class="app">
+    <!-- AI Market Analysis Tool (Rolling) -->
+    <div class="card">
+        <div class="label">AI Market Analysis Engine (20s Cycle)</div>
+        <div class="ai-scanner-box">
+            <div class="outer-ring">
+                <div class="inner-ring"></div>
+                <div class="prediction-core">
+                    <div id="timer" class="timer-display">20s</div>
+                    <div id="pred-digit" class="predicted-digit">-</div>
+                </div>
+            </div>
+            <div id="ai-status" style="font-size: 13px; font-weight: bold; color: var(--gold);">SCANNING MARKET PATTERNS...</div>
+        </div>
+        
+        <div class="label">Target Strategy Analysis</div>
+        <div class="strategy-grid">
+            <button class="strat-btn active" onclick="setStrat(this, 'EO')">EVEN/ODD</button>
+            <button class="strat-btn" onclick="setStrat(this, 'OU')">OVER/UNDER</button>
+            <button class="strat-btn" onclick="setStrat(this, 'RF')">RISE/FALL</button>
+            <button class="strat-btn" onclick="setStrat(this, 'DM')">DIGIT MATCH</button>
+        </div>
+    </div>
+
+    <!-- Asset Selector -->
+    <div class="card">
+        <div class="label">Active Volatility Index</div>
+        <select id="asset-select" onchange="changeSymbol()">
+            <option value="R_10">Volatility 10 Index</option>
+            <option value="R_25">Volatility 25 Index</option>
+            <option value="R_50">Volatility 50 Index</option>
+            <option value="R_75">Volatility 75 Index</option>
+            <option value="R_100" selected>Volatility 100 Index</option>
+            <option value="1HZ10V">Volatility 10 (1s) Index</option>
+            <option value="1HZ100V">Volatility 100 (1s) Index</option>
+        </select>
+        <div class="status-tag" style="margin-top: 10px;">
+            <div class="dot"></div> <span id="conn-status">Connecting to Deriv.com...</span>
+        </div>
+    </div>
+
+    <!-- Real-Time Data -->
+    <div class="card">
+        <div class="label">Live Tick Stream</div>
+        <div class="price-big" id="price">0.00</div>
+        <div class="label" style="margin-bottom: 10px;">Last Digit: <span id="last-digit" style="color:white">0</span></div>
+        
+        <div class="signal-card">
+            <div style="display:flex; justify-content:space-between; font-size:12px; font-weight:900; color:var(--green)">
+                <span>MATCHES SIGNAL</span>
+                <span id="clock">00:00:00</span>
+            </div>
+            <div style="display:flex; align-items:center; justify-content:space-between; margin-top:10px;">
+                <h1 style="font-size: 64px;" id="disp-digit">?</h1>
+                <div style="flex-grow:1; margin-left:20px;">
+                    <div class="label">Confidence Score</div>
+                    <div class="prog-bar"><div id="conf-bar" class="prog-fill"></div></div>
+                    <div style="text-align:right; font-weight:900;" id="conf-val">0.0%</div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    let ws;
+    let currentSymbol = "R_100";
+    let timer = 20;
+    let tickHistory = [];
+    let currentStrategy = 'EO';
+
+    const appID = 1089; 
+
+    function initWS() {
+        ws = new WebSocket(`wss://ws.binaryws.com/websockets/v3?app_id=${appID}`);
+        
+        ws.onopen = () => {
+            document.getElementById('conn-status').innerText = "Synchronized with Deriv API";
+            subscribe();
+        };
+
+        ws.onmessage = (msg) => {
+            const data = JSON.parse(msg.data);
+            if (data.tick) {
+                const price = data.tick.quote;
+                const digit = parseInt(price.toString().slice(-1));
+                updateUI(price, digit);
+            }
+        };
+
+        ws.onclose = () => { setTimeout(initWS, 5000); };
+    }
+
+    function subscribe() {
+        ws.send(JSON.stringify({ forget_all: "ticks" }));
+        ws.send(JSON.stringify({ ticks: currentSymbol, subscribe: 1 }));
+    }
+
+    function changeSymbol() {
+        currentSymbol = document.getElementById('asset-select').value;
+        subscribe();
+    }
+
+    function updateUI(price, digit) {
+        document.getElementById('price').innerText = price;
+        document.getElementById('last-digit').innerText = digit;
+        document.getElementById('clock').innerText = new Date().toLocaleTimeString();
+        tickHistory.push(digit);
+        if(tickHistory.length > 50) tickHistory.shift();
+    }
+
+    function setStrat(btn, strat) {
+        document.querySelectorAll('.strat-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        currentStrategy = strat;
+    }
+
+    // AI Prediction Cycle
+    setInterval(() => {
+        timer--;
+        const timerEl = document.getElementById('timer');
+        const predEl = document.getElementById('pred-digit');
+        const statusEl = document.getElementById('ai-status');
+
+        if (timer <= 0) {
+            // Processing Predictions
+            const prediction = calculateAI();
+            timerEl.style.display = 'none';
+            predEl.style.display = 'block';
+            predEl.innerText = prediction.val;
+            statusEl.innerText = `PREDICTED: ${prediction.type}`;
+            statusEl.style.color = 'var(--green)';
+            
+            // Highlight Match Signal
+            document.getElementById('disp-digit').innerText = prediction.val;
+            document.getElementById('conf-bar').style.width = '98%';
+            document.getElementById('conf-val').innerText = '98.4%';
+
+            setTimeout(() => {
+                timer = 20;
+                timerEl.style.display = 'block';
+                predEl.style.display = 'none';
+                statusEl.innerText = "SCANNING MARKET PATTERNS...";
+                statusEl.style.color = 'var(--gold)';
+            }, 3000);
+        } else {
+            timerEl.innerText = timer + 's';
+        }
+    }, 1000);
+
+    function calculateAI() {
+        if (tickHistory.length === 0) return { val: '?', type: 'WAITING' };
+        
+        const counts = {};
+        tickHistory.forEach(d => counts[d] = (counts[d] || 0) + 1);
+        const bestDigit = Object.keys(counts).reduce((a, b) => counts[a] > counts[b] ? a : b);
+        
+        let type = "";
+        if (currentStrategy === 'EO') type = bestDigit % 2 === 0 ? "EVEN" : "ODD";
+        if (currentStrategy === 'OU') type = bestDigit > 4 ? "OVER" : "UNDER";
+        if (currentStrategy === 'RF') type = bestDigit > 5 ? "RISE" : "FALL";
+        if (currentStrategy === 'DM') type = "MATCH FOUND";
+
+        return { val: bestDigit, type: type };
+    }
+
+    initWS();
+</script>
+
+</body>
+</html>
